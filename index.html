@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratório Maker — Gestão de Horários e Ocupação</title>
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#0b1020',
+              900: '#111827',
+              850: '#161e31',
+              800: '#1f2937',
+              750: '#2a3441',
+            },
+            accent: {
+              purple: '#8b5cf6',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1020;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3441;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4758;
+    }
+
+    @keyframes fadeInScale {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-modal {
+      animation: fadeInScale 0.2s ease-out forwards;
+    }
+
+    .analytics-panel {
+      transition: max-height 0.35s ease, opacity 0.25s ease, margin 0.25s ease;
+      overflow: hidden;
+    }
+    .analytics-panel.collapsed {
+      max-height: 0 !important;
+      opacity: 0;
+      margin-bottom: 0 !important;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-navy-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-purple-500/30 selection:text-purple-200">
+
+  <!-- Container Principal -->
+  <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- CABEÇALHO -->
+    <header class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-5 border-b border-navy-800">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-purple-500 to-cyan-500 p-[1px] shadow-lg shadow-purple-500/15 shrink-0">
+          <div class="w-full h-full rounded-[11px] bg-navy-900 flex items-center justify-center">
+            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+              <rect x="9" y="9" width="6" height="6" />
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Laboratório Maker
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-500/15 text-purple-300 border border-purple-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+              Grade Semanal
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Gestão de ocupação, professores, turmas e atividades por período
+          </p>
+        </div>
+      </div>
+
+      <!-- Barra de Ações do Cabeçalho -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnManageTeachers" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/40 transition-colors">
+          <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          Gerenciar Professores
+        </button>
+
+        <button id="btnAdjustSchedule" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-900 hover:bg-navy-800 text-slate-300 border border-navy-750 transition-colors">
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          Horários
+        </button>
+
+        <div class="h-5 w-px bg-navy-800 hidden sm:block mx-0.5"></div>
+
+        <button id="btnExportJSON" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-900 hover:bg-navy-800 text-slate-300 border border-navy-750 transition-colors">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          JSON
+        </button>
+
+        <label for="inputImportJSON"
+          class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-900 hover:bg-navy-800 text-slate-300 border border-navy-750 transition-colors">
+          <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          Importar
+          <input id="inputImportJSON" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <button id="btnExportCSV" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-900 hover:bg-navy-800 text-slate-300 border border-navy-750 transition-colors">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="16" y2="17" />
+          </svg>
+          CSV
+        </button>
+
+        <button id="btnRestoreDemo" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-900 hover:bg-navy-800 text-slate-300 border border-navy-750 transition-colors"
+          title="Recarregar dados de demonstração">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+          Restaurar Exemplos
+        </button>
+
+        <button id="btnClearAll" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </svg>
+          Limpar Tudo
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. KPIs DE OCUPAÇÃO -->
+    <section aria-label="Indicadores de Ocupação" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Taxa de Ocupação Geral -->
+      <div class="bg-navy-900 border border-navy-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Taxa de Ocupação</p>
+            <p id="kpiRate" class="font-display text-3xl font-bold text-white mt-1.5">0%</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-purple-500/15 border border-purple-500/25 flex items-center justify-center text-purple-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-4">
+          <div class="w-full h-2 bg-navy-800 rounded-full overflow-hidden">
+            <div id="kpiRateBar" class="h-full bg-gradient-to-r from-purple-500 to-cyan-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2">Capacidade semanal utilizada</p>
+        </div>
+      </div>
+
+      <!-- KPI 2: Períodos Ocupados vs Livres -->
+      <div class="bg-navy-900 border border-navy-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Ocupados vs Livres</p>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span id="kpiOccupied" class="font-display text-3xl font-bold text-white">0</span>
+              <span id="kpiTotalSlots" class="text-sm font-medium text-slate-400">/ 60</span>
+            </div>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-cyan-500/15 border border-cyan-500/25 flex items-center justify-center text-cyan-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </div>
+        </div>
+        <p id="kpiFreeSlots" class="text-xs text-slate-400 mt-4">60 períodos livres disponíveis</p>
+      </div>
+
+      <!-- KPI 3: Professor com Maior Ocupação -->
+      <div class="bg-navy-900 border border-navy-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Professor Mais Ativo</p>
+            <p id="kpiTopTeacher" class="font-display text-xl sm:text-2xl font-bold text-white mt-1.5 truncate">—</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+          </div>
+        </div>
+        <p id="kpiTopTeacherSub" class="text-xs text-slate-400 mt-4">Sem reservas registradas</p>
+      </div>
+
+      <!-- KPI 4: Turno mais movimentado -->
+      <div class="bg-navy-900 border border-navy-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Turno Mais Movimentado</p>
+            <p id="kpiTopShift" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1.5">—</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+          </div>
+        </div>
+        <p id="kpiTopShiftSub" class="text-xs text-slate-400 mt-4">Sem reservas registradas</p>
+      </div>
+    </section>
+
+    <!-- 2. SEÇÃO ANALÍTICA (GRÁFICOS RECOLHÍVEIS) -->
+    <section class="bg-navy-900 border border-navy-800 rounded-xl overflow-hidden">
+      <div class="px-5 py-3.5 flex items-center justify-between border-b border-navy-800/80">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <h2 class="font-display text-sm font-semibold text-white">Painel Analítico de Ocupação</h2>
+          <span id="analyticsFilterBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+            Filtrado
+          </span>
+        </div>
+        <button id="btnToggleAnalytics" type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors px-2.5 py-1 rounded-lg hover:bg-navy-800">
+          <span id="toggleAnalyticsLabel">Recolher gráficos</span>
+          <svg id="toggleAnalyticsIcon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polyline points="18 15 12 9 6 15" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="analyticsContainer" class="analytics-panel" style="max-height: 1200px;">
+        <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Gráfico 1: Ocupação por Dia -->
+          <div class="bg-navy-950/70 border border-navy-800/80 rounded-xl p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Ocupação por Dia da Semana</h3>
+            <div class="h-52 relative">
+              <canvas id="chartByDay"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 2: Períodos por Professor -->
+          <div class="bg-navy-950/70 border border-navy-800/80 rounded-xl p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Períodos por Professor</h3>
+            <div class="h-52 relative">
+              <canvas id="chartByTeacher"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 3: Distribuição por Turno -->
+          <div class="bg-navy-950/70 border border-navy-800/80 rounded-xl p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Distribuição por Turno</h3>
+            <div class="h-52 relative flex items-center justify-center">
+              <canvas id="chartByShift"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BARRA DE FILTROS COMBINADOS -->
+    <section aria-label="Filtros da Grade" class="bg-navy-900 border border-navy-800 rounded-xl p-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <!-- Busca textual -->
+        <div class="lg:col-span-4">
+          <label for="filterSearch" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            Busca Textual
+          </label>
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input id="filterSearch" type="text" placeholder="Professor, turma, conteúdo ou recurso..."
+              class="w-full pl-9 pr-3 py-2 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors" />
+          </div>
+        </div>
+
+        <!-- Filtro por Professor -->
+        <div class="lg:col-span-3">
+          <label for="filterTeacher" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            Professor
+          </label>
+          <select id="filterTeacher"
+            class="w-full px-3 py-2 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors">
+            <option value="">Todos os professores</option>
+          </select>
+        </div>
+
+        <!-- Filtro por Turno -->
+        <div class="lg:col-span-2">
+          <label for="filterShift" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            Turno
+          </label>
+          <select id="filterShift"
+            class="w-full px-3 py-2 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors">
+            <option value="">Todos os turnos</option>
+            <option value="manha">Manhã</option>
+            <option value="tarde">Tarde</option>
+            <option value="noite">Noite</option>
+          </select>
+        </div>
+
+        <!-- Filtro por Dia da Semana -->
+        <div class="lg:col-span-2">
+          <label for="filterDay" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            Dia da Semana
+          </label>
+          <select id="filterDay"
+            class="w-full px-3 py-2 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors">
+            <option value="">Todos os dias</option>
+            <option value="seg">Segunda-feira</option>
+            <option value="ter">Terça-feira</option>
+            <option value="qua">Quarta-feira</option>
+            <option value="qui">Quinta-feira</option>
+            <option value="sex">Sexta-feira</option>
+          </select>
+        </div>
+
+        <!-- Botão Limpar Filtros -->
+        <div class="lg:col-span-1">
+          <button id="btnResetFilters" type="button"
+            class="w-full px-3 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 hover:text-white border border-navy-750 transition-colors h-[38px] flex items-center justify-center gap-1"
+            title="Limpar todos os filtros">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            Limpar
+          </button>
+        </div>
+      </div>
+
+      <!-- Legenda clicável de Professores -->
+      <div id="teacherLegend" class="mt-3.5 pt-3 border-t border-navy-800/80 flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-slate-500 font-medium mr-1">Professores:</span>
+      </div>
+    </section>
+
+    <!-- 4. GRADE SEMANAL INTERATIVA -->
+    <section aria-label="Grade Semanal do Laboratório" class="bg-navy-900 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse min-w-[960px]">
+          <thead>
+            <tr class="bg-navy-950/90 border-b border-navy-800">
+              <th class="w-44 px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-400 sticky left-0 bg-navy-950 z-10 border-r border-navy-800">
+                Horário / Período
+              </th>
+              <th class="w-[16.8%] px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-300 border-r border-navy-800/60">
+                Segunda-feira
+              </th>
+              <th class="w-[16.8%] px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-300 border-r border-navy-800/60">
+                Terça-feira
+              </th>
+              <th class="w-[16.8%] px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-300 border-r border-navy-800/60">
+                Quarta-feira
+              </th>
+              <th class="w-[16.8%] px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-300 border-r border-navy-800/60">
+                Quinta-feira
+              </th>
+              <th class="w-[16.8%] px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Sexta-feira
+              </th>
+            </tr>
+          </thead>
+          <tbody id="scheduleTableBody" class="divide-y divide-navy-800/70">
+            <!-- Renderizado dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      Laboratório Maker • Salvamento automático local (localStorage)
+    </footer>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: EDIÇÃO / RESERVA DE CÉLULA                                     -->
+  <!-- ======================================================================= -->
+  <div id="bookingModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-navy-800 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="font-display text-lg font-bold text-white">Agendar Horário</h3>
+          <p id="modalSubtitle" class="text-xs text-cyan-400 font-medium mt-0.5">Segunda-feira • 1º Período (07:40 - 08:30)</p>
+        </div>
+        <button id="btnCloseBookingModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="bookingForm" class="p-6 space-y-4">
+        <input type="hidden" id="bookingSlotKey" />
+
+        <!-- Seleção de Professor + Botão Rápido "+" -->
+        <div>
+          <label for="selectBookingTeacher" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Professor(a) <span class="text-rose-400">*</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <select id="selectBookingTeacher" required
+              class="flex-1 px-3.5 py-2.5 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500">
+              <option value="">Selecione um professor...</option>
+            </select>
+            <button id="btnToggleQuickTeacher" type="button" title="Cadastrar novo professor rapidamente"
+              class="px-3 py-2.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 text-purple-300 border border-purple-500/40 transition-colors shrink-0 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Painel inline de cadastro rápido de professor -->
+          <div id="quickTeacherBox" class="hidden mt-2.5 p-3 rounded-xl bg-navy-950 border border-purple-500/35 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-300">Novo Professor Rápido</span>
+              <button id="btnCancelQuickTeacher" type="button" class="text-[11px] text-slate-400 hover:text-white">Fechar</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="quickTeacherName" type="text" placeholder="Nome do professor(a)"
+                class="flex-1 px-3 py-1.5 bg-navy-900 border border-navy-750 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500" />
+              <button id="btnSaveQuickTeacher" type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition-colors">
+                Adicionar
+              </button>
+            </div>
+            <div id="quickTeacherColors" class="flex flex-wrap items-center gap-2"></div>
+          </div>
+        </div>
+
+        <div>
+          <label for="inputClass" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Turma / Grupo <span class="text-rose-400">*</span>
+          </label>
+          <input id="inputClass" type="text" list="classesDatalist" required placeholder="Ex: 8º Ano B, 2º EM, Clube Maker"
+            class="w-full px-3.5 py-2.5 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500" />
+          <datalist id="classesDatalist"></datalist>
+        </div>
+
+        <div>
+          <label for="inputContent" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Conteúdo / Atividade Trabalhada <span class="text-rose-400">*</span>
+          </label>
+          <textarea id="inputContent" rows="2" required placeholder="Ex: Corte a Laser - Protótipo de ponte treliçada em MDF"
+            class="w-full px-3.5 py-2.5 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none"></textarea>
+        </div>
+
+        <div>
+          <label for="inputNotes" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Observações / Recursos <span class="text-slate-500 font-normal">(opcional)</span>
+          </label>
+          <input id="inputNotes" type="text" placeholder="Ex: Impressora 3D #1, 10 kits Arduino, MDF 3mm"
+            class="w-full px-3.5 py-2.5 bg-navy-950 border border-navy-750 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500" />
+        </div>
+
+        <div class="pt-3 border-t border-navy-800 flex flex-wrap items-center justify-between gap-2">
+          <button id="btnDeleteBooking" type="button"
+            class="hidden px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors">
+            Remover Reserva
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnCancelBooking" type="button"
+              class="px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors">
+              Cancelar
+            </button>
+            <button type="submit"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white shadow-md shadow-purple-500/20 transition-all">
+              Salvar Reserva
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: GERENCIADOR DE PROFESSORES                                     -->
+  <!-- ======================================================================= -->
+  <div id="teachersModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-navy-800 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-display text-lg font-bold text-white">Gerenciador de Professores</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Cadastre, edite nomes/cores ou remova professores. Alterações refletem em toda a grade.</p>
+        </div>
+        <button id="btnCloseTeachersModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Formulário para Adicionar Novo Professor -->
+      <form id="addTeacherForm" class="px-6 py-4 bg-navy-950/60 border-b border-navy-800 space-y-3 shrink-0">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="newTeacherName" type="text" required placeholder="Nome do novo professor(a)..."
+            class="flex-1 px-3.5 py-2 bg-navy-900 border border-navy-750 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500" />
+          <button type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white shadow-md transition-all shrink-0">
+            + Adicionar Professor
+          </button>
+        </div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-[11px] font-medium text-slate-400">Cor:</span>
+          <div id="newTeacherColorPicker" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+      </form>
+
+      <!-- Lista de Professores Cadastrados -->
+      <div id="teachersListContainer" class="p-6 overflow-y-auto space-y-3 flex-1">
+        <!-- Renderizado dinamicamente -->
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-navy-800 bg-navy-950/40 flex justify-end shrink-0">
+        <button id="btnDoneTeachersModal" type="button"
+          class="px-4 py-2 rounded-lg text-xs font-semibold bg-navy-800 hover:bg-navy-750 text-white transition-colors">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: EXCLUIR PROFESSOR COM RESERVAS                                 -->
+  <!-- ======================================================================= -->
+  <div id="deleteTeacherModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-md shadow-2xl p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="font-display text-base font-bold text-white">Excluir Professor</h3>
+          <p id="deleteTeacherMessage" class="text-sm text-slate-300 mt-1"></p>
+        </div>
+      </div>
+
+      <div id="deleteTeacherActions" class="mt-6 flex flex-col gap-2">
+        <!-- Botões renderizados dinamicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: LIMPAR TUDO (COM CHECKBOX)                                     -->
+  <!-- ======================================================================= -->
+  <div id="clearAllModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-md shadow-2xl p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="font-display text-base font-bold text-white">Limpar toda a grade?</h3>
+          <p class="text-sm text-slate-400 mt-1">
+            Todas as reservas da semana serão removidas imediatamente. Você pode fazer um backup em JSON antes se desejar.
+          </p>
+        </div>
+      </div>
+
+      <label class="mt-4 flex items-center gap-2.5 p-3 rounded-xl bg-navy-950/70 border border-navy-800 cursor-pointer select-none">
+        <input id="chkKeepTeachers" type="checkbox" checked
+          class="w-4 h-4 rounded border-navy-750 bg-navy-900 text-purple-600 focus:ring-purple-500 focus:ring-offset-navy-900" />
+        <span class="text-xs text-slate-300">Manter a lista de professores cadastrados</span>
+      </label>
+
+      <div class="mt-6 flex items-center justify-end gap-2">
+        <button id="btnCancelClearAll" type="button"
+          class="px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors">
+          Cancelar
+        </button>
+        <button id="btnConfirmClearAll" type="button"
+          class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">
+          Sim, Limpar Tudo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: AJUSTE DE HORÁRIOS                                             -->
+  <!-- ======================================================================= -->
+  <div id="scheduleConfigModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-navy-800 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-display text-lg font-bold text-white">Ajustar Horários da Grade</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Personalize o rótulo e o horário de início/fim de cada período ou intervalo.</p>
+        </div>
+        <button id="btnCloseConfigModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="scheduleConfigForm" class="flex flex-col flex-1 overflow-hidden">
+        <div id="scheduleConfigList" class="p-6 overflow-y-auto space-y-3"></div>
+
+        <div class="px-6 py-4 border-t border-navy-800 flex items-center justify-between shrink-0 bg-navy-950/50">
+          <button id="btnResetDefaultTimes" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-navy-800 transition-colors">
+            Restaurar Padrão
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="btnCancelConfig" type="button"
+              class="px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors">
+              Cancelar
+            </button>
+            <button type="submit"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition-colors">
+              Salvar Horários
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 6: CONFIRMAÇÃO GENÉRICA (Restaurar Exemplos)                      -->
+  <!-- ======================================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-modal bg-navy-900 border border-navy-750 rounded-2xl w-full max-w-md shadow-2xl p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="font-display text-base font-bold text-white">Restaurar Exemplos?</h3>
+          <p id="confirmMessage" class="text-sm text-slate-400 mt-1">Isso substituirá a grade e os professores atuais pelos dados de demonstração.</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2">
+        <button id="btnConfirmCancel" type="button"
+          class="px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors">
+          Cancelar
+        </button>
+        <button id="btnConfirmOk" type="button"
+          class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition-colors">
+          Restaurar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTAINER DE TOASTS -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA DA APLICAÇÃO                                                     -->
+  <!-- ======================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTES E DADOS INICIAIS
+      // =========================================================================
+      const STORAGE_KEYS = {
+        BOOKINGS: 'maker_lab_v2_bookings',
+        TEACHERS: 'maker_lab_v2_teachers',
+        PERIODS: 'maker_lab_v2_periods',
+      };
+
+      const DAYS = [
+        { id: 'seg', label: 'Segunda-feira', short: 'Seg' },
+        { id: 'ter', label: 'Terça-feira', short: 'Ter' },
+        { id: 'qua', label: 'Quarta-feira', short: 'Qua' },
+        { id: 'qui', label: 'Quinta-feira', short: 'Qui' },
+        { id: 'sex', label: 'Sexta-feira', short: 'Sex' },
+      ];
+
+      const SHIFTS_META = {
+        manha: { label: 'Manhã', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/25' },
+        tarde: { label: 'Tarde', badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25' },
+        noite: { label: 'Noite', badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/25' },
+      };
+
+      const DEFAULT_PERIODS = [
+        { id: 'm1', shift: 'manha', label: '1º Período', time: '07:40 - 08:30', isBreak: false },
+        { id: 'm2', shift: 'manha', label: '2º Período', time: '08:30 - 09:20', isBreak: false },
+        { id: 'mb1', shift: 'manha', label: 'Intervalo Manhã', time: '09:20 - 09:40', isBreak: true },
+        { id: 'm3', shift: 'manha', label: '3º Período', time: '09:40 - 10:30', isBreak: false },
+        { id: 'm4', shift: 'manha', label: '4º Período', time: '10:30 - 11:20', isBreak: false },
+        { id: 'm5', shift: 'manha', label: '5º Período', time: '11:20 - 12:10', isBreak: false },
+        { id: 'm6', shift: 'manha', label: '6º Período', time: '12:10 - 12:50', isBreak: false },
+        { id: 't1', shift: 'tarde', label: '1º Período', time: '13:40 - 14:30', isBreak: false },
+        { id: 't2', shift: 'tarde', label: '2º Período', time: '14:30 - 15:20', isBreak: false },
+        { id: 'tb1', shift: 'tarde', label: 'Intervalo Tarde', time: '15:20 - 15:40', isBreak: true },
+        { id: 't3', shift: 'tarde', label: '3º Período', time: '15:40 - 16:30', isBreak: false },
+        { id: 't4', shift: 'tarde', label: '4º Período', time: '16:30 - 17:20', isBreak: false },
+        { id: 't5', shift: 'tarde', label: '5º Período', time: '17:20 - 17:50', isBreak: false },
+        { id: 'n1', shift: 'noite', label: 'Noite', time: 'Atividades Noturnas', isBreak: false },
+      ];
+
+      const COLOR_PALETTE = [
+        { id: 'purple', name: 'Roxo', hex: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.14)', border: '#8b5cf6', text: '#c4b5fd' },
+        { id: 'cyan', name: 'Ciano', hex: '#06b6d4', bg: 'rgba(6, 182, 212, 0.14)', border: '#06b6d4', text: '#67e8f9' },
+        { id: 'emerald', name: 'Esmeralda', hex: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: '#10b981', text: '#6ee7b7' },
+        { id: 'amber', name: 'Âmbar', hex: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: '#f59e0b', text: '#fcd34d' },
+        { id: 'rose', name: 'Rosa', hex: '#f43f5e', bg: 'rgba(244, 63, 94, 0.14)', border: '#f43f5e', text: '#fda4af' },
+        { id: 'blue', name: 'Azul', hex: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', border: '#3b82f6', text: '#93c5fd' },
+        { id: 'pink', name: 'Magenta', hex: '#ec4899', bg: 'rgba(236, 72, 153, 0.14)', border: '#ec4899', text: '#f9a8d4' },
+        { id: 'teal', name: 'Turquesa', hex: '#14b8a6', bg: 'rgba(20, 184, 166, 0.14)', border: '#14b8a6', text: '#5eead4' },
+      ];
+
+      const FALLBACK_COLOR = { id: 'slate', name: 'Cinza', hex: '#64748b', bg: 'rgba(100, 116, 139, 0.16)', border: '#64748b', text: '#cbd5e1' };
+
+      const INITIAL_TEACHERS = [
+        { id: 't_lucas', name: 'Prof. Lucas Mendes', colorId: 'purple' },
+        { id: 't_camila', name: 'Profa. Camila Rocha', colorId: 'cyan' },
+        { id: 't_rafael', name: 'Prof. Rafael Costa', colorId: 'emerald' },
+        { id: 't_mariana', name: 'Profa. Mariana Alves', colorId: 'amber' },
+        { id: 't_diego', name: 'Prof. Diego Ferreira', colorId: 'rose' },
+      ];
+
+      const INITIAL_BOOKINGS = {
+        'seg_m1': { teacherId: 't_lucas', className: '9º Ano A', content: 'Corte a Laser: Prototipagem de pontes treliçadas em MDF 3mm', notes: 'Cortadora Laser #1 + MDF 3mm' },
+        'seg_m2': { teacherId: 't_lucas', className: '9º Ano A', content: 'Corte a Laser: Montagem e teste de carga das estruturas', notes: 'Balança digital e cola madeira' },
+        'seg_t1': { teacherId: 't_camila', className: '7º Ano B', content: 'Impressão 3D: Modelagem básica no Tinkercad (chaveiros)', notes: 'Notebooks + Filamento PLA' },
+        'seg_t3': { teacherId: 't_rafael', className: '2º EM', content: 'Robótica com ESP32: Sensores de temperatura e umidade', notes: '12 kits ESP32 + Protoboards' },
+        'ter_m3': { teacherId: 't_mariana', className: '6º Ano A', content: 'Marcenaria Criativa: Construção de porta-lápis sustentável', notes: 'Bancada de madeira + lixas' },
+        'ter_m4': { teacherId: 't_mariana', className: '6º Ano A', content: 'Marcenaria Criativa: Acabamento e pintura ecológica', notes: 'Tintas atóxicas' },
+        'ter_t2': { teacherId: 't_rafael', className: '1º EM', content: 'Eletrônica com Arduino: Semáforo inteligente com LEDs', notes: 'Kits Arduino Uno' },
+        'ter_n1': { teacherId: 't_lucas', className: 'Clube Maker', content: 'Oficina Noturna: Restauração de eletrônicos e soldagem', notes: 'Estações de solda' },
+        'qua_m1': { teacherId: 't_camila', className: '8º Ano C', content: 'Impressão 3D: Fatiamento no Cura e calibração de peças', notes: 'Impressoras 3D #1 e #2' },
+        'qua_t3': { teacherId: 't_diego', className: '8º Ano A', content: 'Prototipagem de Jogos: Design de tabuleiros e peças', notes: 'Cortadora Laser + papelão' },
+        'qua_t4': { teacherId: 't_diego', className: '8º Ano A', content: 'Prototipagem de Jogos: Playtest e balanceamento', notes: '' },
+        'qui_m5': { teacherId: 't_rafael', className: '3º EM', content: 'Robótica com ESP32: Automação de irrigação para horta', notes: 'Mini bombas 5V + relés' },
+        'qui_n1': { teacherId: 't_camila', className: 'Comunidade / Pais', content: 'Noite Maker Aberta: Introdução à fabricação digital', notes: 'Laboratório completo' },
+        'sex_t1': { teacherId: 't_mariana', className: '7º Ano A', content: 'Cultura Maker: Autômatos mecânicos com papelão e palitos', notes: 'Pistolas de cola quente' },
+      };
+
+      // =========================================================================
+      // ESTADO GLOBAL
+      // =========================================================================
+      let state = {
+        periods: [],
+        teachers: [],
+        bookings: {},
+        filters: {
+          search: '',
+          teacherId: '',
+          shift: '',
+          dayId: '',
+        },
+        newTeacherColorId: 'purple',
+        quickTeacherColorId: 'cyan',
+        analyticsCollapsed: false,
+      };
+
+      let charts = { byDay: null, byTeacher: null, byShift: null };
+      let confirmCallback = null;
+
+      // =========================================================================
+      // PERSISTÊNCIA
+      // =========================================================================
+      function loadState() {
+        try {
+          const savedPeriods = localStorage.getItem(STORAGE_KEYS.PERIODS);
+          const savedTeachers = localStorage.getItem(STORAGE_KEYS.TEACHERS);
+          const savedBookings = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
+
+          state.periods = savedPeriods ? JSON.parse(savedPeriods) : structuredClone(DEFAULT_PERIODS);
+
+          if (savedTeachers !== null && savedBookings !== null) {
+            state.teachers = JSON.parse(savedTeachers);
+            state.bookings = JSON.parse(savedBookings);
+          } else {
+            state.teachers = structuredClone(INITIAL_TEACHERS);
+            state.bookings = structuredClone(INITIAL_BOOKINGS);
+            saveAll();
+          }
+        } catch (err) {
+          console.error('Erro ao carregar localStorage:', err);
+          state.periods = structuredClone(DEFAULT_PERIODS);
+          state.teachers = structuredClone(INITIAL_TEACHERS);
+          state.bookings = structuredClone(INITIAL_BOOKINGS);
+        }
+      }
+
+      function saveAll() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.PERIODS, JSON.stringify(state.periods));
+          localStorage.setItem(STORAGE_KEYS.TEACHERS, JSON.stringify(state.teachers));
+          localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(state.bookings));
+        } catch (err) {
+          console.error('Erro ao salvar dados:', err);
+          showToast('Erro ao salvar no navegador.', 'error');
+        }
+      }
+
+      // =========================================================================
+      // HELPERS DE PROFESSORES, CORES E FILTROS
+      // =========================================================================
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      function getTeacherById(teacherId) {
+        if (!teacherId) return null;
+        return state.teachers.find(t => t.id === teacherId) || null;
+      }
+
+      function getColorById(colorId) {
+        return COLOR_PALETTE.find(c => c.id === colorId) || FALLBACK_COLOR;
+      }
+
+      function getBookingTeacherInfo(booking) {
+        if (!booking) return { name: '', color: FALLBACK_COLOR };
+        const teacher = getTeacherById(booking.teacherId);
+        if (teacher) {
+          return { name: teacher.name, color: getColorById(teacher.colorId) };
+        }
+        return { name: 'Sem professor', color: FALLBACK_COLOR };
+      }
+
+      function getTeacherPeriodCount(teacherId) {
+        const activePeriodIds = new Set(state.periods.filter(p => !p.isBreak).map(p => p.id));
+        return Object.entries(state.bookings).filter(([key, b]) => {
+          const periodId = key.split('_')[1];
+          return activePeriodIds.has(periodId) && b.teacherId === teacherId;
+        }).length;
+      }
+
+      function hasActiveFilters() {
+        const f = state.filters;
+        return Boolean(f.search.trim() || f.teacherId || f.shift || f.dayId);
+      }
+
+      function slotMatchesFilter(dayId, period, booking) {
+        const f = state.filters;
+        if (f.dayId && dayId !== f.dayId) return false;
+        if (f.shift && period.shift !== f.shift) return false;
+
+        if (f.teacherId) {
+          if (!booking || booking.teacherId !== f.teacherId) return false;
+        }
+
+        if (f.search.trim()) {
+          if (!booking) return false;
+          const q = f.search.trim().toLowerCase();
+          const { name } = getBookingTeacherInfo(booking);
+          const haystack = `${name} ${booking.className} ${booking.content} ${booking.notes || ''}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+
+        return true;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function renderColorSwatches(container, selectedId, onSelect) {
+        container.innerHTML = COLOR_PALETTE.map(c => {
+          const active = c.id === selectedId;
+          return `
+            <button type="button" data-swatch="${c.id}" title="${c.name}"
+              class="w-6 h-6 rounded-full transition-transform flex items-center justify-center ${active ? 'ring-2 ring-white ring-offset-2 ring-offset-navy-900 scale-110' : 'opacity-75 hover:opacity-100'}"
+              style="background-color: ${c.hex}">
+              ${active ? '<svg class="w-3 h-3 text-navy-950" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-swatch]').forEach(btn => {
+          btn.addEventListener('click', () => onSelect(btn.dataset.swatch));
+        });
+      }
+
+      // =========================================================================
+      // RENDERIZAÇÃO DA GRADE SEMANAL
+      // =========================================================================
+      function renderSchedule() {
+        const tbody = document.getElementById('scheduleTableBody');
+        tbody.innerHTML = '';
+
+        const filtering = hasActiveFilters();
+        let lastShift = null;
+
+        state.periods.forEach((period) => {
+          if (period.shift !== lastShift) {
+            lastShift = period.shift;
+            const shiftMeta = SHIFTS_META[period.shift];
+            const shiftRow = document.createElement('tr');
+            shiftRow.className = 'bg-navy-950/60';
+            shiftRow.innerHTML = `
+              <td colspan="6" class="px-4 py-2 border-y border-navy-800">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider border ${shiftMeta.badgeClass}">
+                  Turno: ${shiftMeta.label}
+                </span>
+              </td>
+            `;
+            tbody.appendChild(shiftRow);
+          }
+
+          if (period.isBreak) {
+            const breakRow = document.createElement('tr');
+            breakRow.className = 'bg-navy-950/40';
+            breakRow.innerHTML = `
+              <td colspan="6" class="px-4 py-2 text-center border-y border-dashed border-navy-750/80">
+                <div class="inline-flex items-center gap-2 text-xs font-medium text-slate-400">
+                  <svg class="w-3.5 h-3.5 text-amber-400/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
+                    <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
+                    <line x1="6" y1="1" x2="6" y2="4" />
+                    <line x1="10" y1="1" x2="10" y2="4" />
+                    <line x1="14" y1="1" x2="14" y2="4" />
+                  </svg>
+                  <span class="uppercase tracking-wider text-[11px] font-semibold text-slate-300">${escapeHtml(period.label)}</span>
+                  <span class="text-slate-500">•</span>
+                  <span class="font-mono text-[11px] text-slate-400">${escapeHtml(period.time)}</span>
+                </div>
+              </td>
+            `;
+            tbody.appendChild(breakRow);
+            return;
+          }
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-navy-850/30 transition-colors';
+
+          const timeTd = document.createElement('td');
+          timeTd.className = 'px-4 py-3 align-middle sticky left-0 bg-navy-900/95 backdrop-blur-sm z-10 border-r border-navy-800';
+          timeTd.innerHTML = `
+            <div class="font-semibold text-xs text-slate-200">${escapeHtml(period.label)}</div>
+            <div class="text-[11px] font-mono text-slate-400 mt-0.5">${escapeHtml(period.time)}</div>
+          `;
+          tr.appendChild(timeTd);
+
+          DAYS.forEach((day, idx) => {
+            const key = `${day.id}_${period.id}`;
+            const booking = state.bookings[key] || null;
+            const matches = slotMatchesFilter(day.id, period, booking);
+
+            const td = document.createElement('td');
+            td.className = `p-2 align-top ${idx < DAYS.length - 1 ? 'border-r border-navy-800/60' : ''}`;
+
+            const card = document.createElement('button');
+            card.type = 'button';
+
+            let filterClasses = '';
+            if (filtering) {
+              filterClasses = matches
+                ? 'ring-1 ring-cyan-400/70 shadow-md shadow-cyan-500/15 opacity-100'
+                : 'opacity-20 saturate-50 hover:opacity-60';
+            }
+
+            if (booking) {
+              const { name, color } = getBookingTeacherInfo(booking);
+              card.className = `w-full min-h-[88px] text-left rounded-lg p-2.5 border border-navy-750/90 bg-navy-850/90 hover:bg-navy-800 transition-all duration-150 flex flex-col justify-between group ${filterClasses}`;
+              card.style.borderLeftWidth = '3px';
+              card.style.borderLeftColor = color.border;
+
+              card.innerHTML = `
+                <div class="flex items-start justify-between gap-1.5 w-full">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold truncate" style="color: ${color.text}">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${color.hex}"></span>
+                    <span class="truncate">${escapeHtml(name)}</span>
+                  </span>
+                  <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-navy-950/90 text-slate-300 border border-navy-750">
+                    ${escapeHtml(booking.className)}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-300/90 leading-snug mt-2 line-clamp-2">
+                  ${escapeHtml(booking.content)}
+                </p>
+                ${booking.notes ? `
+                  <div class="mt-1.5 pt-1 border-t border-navy-750/50 flex items-center gap-1 text-[10px] text-slate-400 truncate">
+                    <svg class="w-3 h-3 text-cyan-400/80 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                    </svg>
+                    <span class="truncate">${escapeHtml(booking.notes)}</span>
+                  </div>
+                ` : ''}
+              `;
+            } else {
+              card.className = `w-full min-h-[88px] rounded-lg p-2.5 border border-dashed border-navy-750/70 hover:border-purple-500/60 hover:bg-purple-500/5 transition-all duration-150 flex flex-col items-center justify-center gap-1 group ${filterClasses}`;
+              card.innerHTML = `
+                <span class="w-6 h-6 rounded-full bg-navy-800/80 group-hover:bg-purple-500/20 text-slate-500 group-hover:text-purple-300 flex items-center justify-center transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                </span>
+                <span class="text-[11px] font-medium text-slate-500 group-hover:text-slate-300 transition-colors">
+                  Livre
+                </span>
+              `;
+            }
+
+            card.addEventListener('click', () => openBookingModal(key, day, period));
+            td.appendChild(card);
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // =========================================================================
+      // ATUALIZAÇÃO DE KPIs, FILTROS E LEGENDA
+      // =========================================================================
+      function updateKPIsAndFilters() {
+        const activePeriods = state.periods.filter(p => !p.isBreak);
+        const totalSlots = activePeriods.length * DAYS.length;
+
+        const allEntries = Object.entries(state.bookings).filter(([key]) => {
+          const [dayId, periodId] = key.split('_');
+          return DAYS.some(d => d.id === dayId) && activePeriods.some(p => p.id === periodId);
+        });
+
+        const occupiedCount = allEntries.length;
+        const rate = totalSlots > 0 ? Math.round((occupiedCount / totalSlots) * 100) : 0;
+
+        const classesSet = new Set();
+        const shiftCounts = { manha: 0, tarde: 0, noite: 0 };
+        const teacherCounts = {};
+
+        allEntries.forEach(([key, booking]) => {
+          classesSet.add(booking.className);
+          const periodId = key.split('_')[1];
+          const period = activePeriods.find(p => p.id === periodId);
+          if (period) shiftCounts[period.shift]++;
+
+          const tKey = booking.teacherId || '__unassigned__';
+          teacherCounts[tKey] = (teacherCounts[tKey] || 0) + 1;
+        });
+
+        // KPIs
+        document.getElementById('kpiRate').textContent = `${rate}%`;
+        document.getElementById('kpiRateBar').style.width = `${rate}%`;
+        document.getElementById('kpiOccupied').textContent = occupiedCount;
+        document.getElementById('kpiTotalSlots').textContent = `/ ${totalSlots}`;
+        document.getElementById('kpiFreeSlots').textContent = `${totalSlots - occupiedCount} períodos livres disponíveis`;
+
+        // KPI 3: Professor mais ativo
+        const sortedTeachersByCount = Object.entries(teacherCounts)
+          .filter(([id]) => id !== '__unassigned__')
+          .sort((a, b) => b[1] - a[1]);
+
+        if (sortedTeachersByCount.length === 0) {
+          document.getElementById('kpiTopTeacher').textContent = '—';
+          document.getElementById('kpiTopTeacherSub').textContent = 'Sem reservas registradas';
+        } else {
+          const [topId, topCount] = sortedTeachersByCount[0];
+          const tObj = getTeacherById(topId);
+          document.getElementById('kpiTopTeacher').textContent = tObj ? tObj.name : 'Sem professor';
+          document.getElementById('kpiTopTeacherSub').textContent = `${topCount} período${topCount !== 1 ? 's' : ''} na semana`;
+        }
+
+        // KPI 4: Turno mais movimentado
+        const sortedShifts = Object.entries(shiftCounts).sort((a, b) => b[1] - a[1]);
+        if (occupiedCount === 0) {
+          document.getElementById('kpiTopShift').textContent = '—';
+          document.getElementById('kpiTopShiftSub').textContent = 'Sem reservas registradas';
+        } else {
+          const [topKey, topVal] = sortedShifts[0];
+          document.getElementById('kpiTopShift').textContent = SHIFTS_META[topKey].label;
+          document.getElementById('kpiTopShiftSub').textContent = `${topVal} período${topVal !== 1 ? 's' : ''} agendado${topVal !== 1 ? 's' : ''}`;
+        }
+
+        // Select de filtro de professor
+        const sortedTeachers = [...state.teachers].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        const filterTeacherEl = document.getElementById('filterTeacher');
+        filterTeacherEl.innerHTML = '<option value="">Todos os professores</option>' +
+          sortedTeachers.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
+        filterTeacherEl.value = state.teachers.some(t => t.id === state.filters.teacherId) ? state.filters.teacherId : '';
+        if (!filterTeacherEl.value) state.filters.teacherId = '';
+
+        // Datalist de turmas
+        const dl = document.getElementById('classesDatalist');
+        dl.innerHTML = Array.from(classesSet).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+          .map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+
+        // Legenda clicável de professores
+        const legendEl = document.getElementById('teacherLegend');
+        if (sortedTeachers.length === 0) {
+          legendEl.innerHTML = '<span class="text-slate-500 font-medium">Nenhum professor cadastrado. Use "Gerenciar Professores" para adicionar.</span>';
+        } else {
+          legendEl.innerHTML = '<span class="text-slate-500 font-medium mr-1">Professores:</span>' +
+            sortedTeachers.map(t => {
+              const c = getColorById(t.colorId);
+              const isSelected = state.filters.teacherId === t.id;
+              return `
+                <button type="button" data-legend-teacher="${escapeHtml(t.id)}"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all ${isSelected ? 'ring-1 ring-white/70 scale-105' : 'opacity-85 hover:opacity-100'}"
+                  style="background-color: ${c.bg}; border-color: ${c.border}55; color: ${c.text}">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${c.hex}"></span>
+                  ${escapeHtml(t.name)}
+                </button>
+              `;
+            }).join('');
+
+          legendEl.querySelectorAll('[data-legend-teacher]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.legendTeacher;
+              state.filters.teacherId = state.filters.teacherId === id ? '' : id;
+              document.getElementById('filterTeacher').value = state.filters.teacherId;
+              refreshUI();
+            });
+          });
+        }
+
+        document.getElementById('analyticsFilterBadge').classList.toggle('hidden', !hasActiveFilters());
+      }
+
+      // =========================================================================
+      // GRÁFICOS (CHART.JS)
+      // =========================================================================
+      function updateCharts() {
+        const activePeriods = state.periods.filter(p => !p.isBreak);
+        const filtering = hasActiveFilters();
+
+        const dayCounts = { seg: 0, ter: 0, qua: 0, qui: 0, sex: 0 };
+        const shiftCounts = { manha: 0, tarde: 0, noite: 0 };
+        const teacherCounts = {};
+
+        DAYS.forEach(day => {
+          activePeriods.forEach(period => {
+            const key = `${day.id}_${period.id}`;
+            const booking = state.bookings[key] || null;
+            if (!booking) return;
+            if (filtering && !slotMatchesFilter(day.id, period, booking)) return;
+
+            dayCounts[day.id]++;
+            shiftCounts[period.shift]++;
+            const tKey = booking.teacherId || '__unassigned__';
+            teacherCounts[tKey] = (teacherCounts[tKey] || 0) + 1;
+          });
+        });
+
+        const gridColor = 'rgba(148, 163, 184, 0.1)';
+        const tickColor = '#94a3b8';
+
+        // 1. Ocupação por Dia
+        const dayCtx = document.getElementById('chartByDay').getContext('2d');
+        if (charts.byDay) charts.byDay.destroy();
+        charts.byDay = new Chart(dayCtx, {
+          type: 'bar',
+          data: {
+            labels: DAYS.map(d => d.short),
+            datasets: [{
+              label: 'Períodos ocupados',
+              data: DAYS.map(d => dayCounts[d.id]),
+              backgroundColor: 'rgba(139, 92, 246, 0.78)',
+              hoverBackgroundColor: '#06b6d4',
+              borderRadius: 6,
+              maxBarThickness: 34,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: '#0b1020', borderColor: '#2a3441', borderWidth: 1, padding: 10 }
+            },
+            scales: {
+              y: { beginAtZero: true, ticks: { stepSize: 1, color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
+              x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false } }
+            }
+          }
+        });
+
+        // 2. Períodos por Professor (Barras Horizontais com cores dos professores)
+        const teacherCtx = document.getElementById('chartByTeacher').getContext('2d');
+        const sortedT = Object.entries(teacherCounts).sort((a, b) => b[1] - a[1]);
+        if (charts.byTeacher) charts.byTeacher.destroy();
+        charts.byTeacher = new Chart(teacherCtx, {
+          type: 'bar',
+          data: {
+            labels: sortedT.length ? sortedT.map(([id]) => {
+              const t = getTeacherById(id);
+              return t ? t.name : 'Sem professor';
+            }) : ['Sem dados'],
+            datasets: [{
+              label: 'Períodos',
+              data: sortedT.length ? sortedT.map(([, count]) => count) : [0],
+              backgroundColor: sortedT.length ? sortedT.map(([id]) => {
+                const t = getTeacherById(id);
+                return t ? getColorById(t.colorId).hex : FALLBACK_COLOR.hex;
+              }) : ['#1f2937'],
+              borderRadius: 6,
+              maxBarThickness: 22,
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: '#0b1020', borderColor: '#2a3441', borderWidth: 1, padding: 10 }
+            },
+            scales: {
+              x: { beginAtZero: true, ticks: { stepSize: 1, color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
+              y: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { display: false } }
+            }
+          }
+        });
+
+        // 3. Distribuição por Turno (Doughnut)
+        const shiftCtx = document.getElementById('chartByShift').getContext('2d');
+        if (charts.byShift) charts.byShift.destroy();
+        charts.byShift = new Chart(shiftCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Manhã', 'Tarde', 'Noite'],
+            datasets: [{
+              data: [shiftCounts.manha, shiftCounts.tarde, shiftCounts.noite],
+              backgroundColor: ['#f59e0b', '#06b6d4', '#8b5cf6'],
+              borderColor: '#0b1020',
+              borderWidth: 3,
+              hoverOffset: 6,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { color: '#cbd5e1', boxWidth: 12, padding: 14, font: { size: 11 } }
+              },
+              tooltip: { backgroundColor: '#0b1020', borderColor: '#2a3441', borderWidth: 1, padding: 10 }
+            }
+          }
+        });
+      }
+
+      // =========================================================================
+      // MODAL DE RESERVA / EDIÇÃO DE CÉLULA
+      // =========================================================================
+      function populateBookingTeacherSelect(selectedId = '') {
+        const select = document.getElementById('selectBookingTeacher');
+        const sorted = [...state.teachers].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        select.innerHTML = '<option value="">Selecione um professor...</option>' +
+          sorted.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
+        select.value = selectedId && state.teachers.some(t => t.id === selectedId) ? selectedId : '';
+      }
+
+      function openBookingModal(slotKey, day, period) {
+        const booking = state.bookings[slotKey] || null;
+        document.getElementById('bookingSlotKey').value = slotKey;
+        document.getElementById('modalTitle').textContent = booking ? 'Editar Reserva' : 'Agendar Horário';
+        document.getElementById('modalSubtitle').textContent = `${day.label} • ${period.label} (${period.time})`;
+
+        // Esconde painel de cadastro rápido
+        document.getElementById('quickTeacherBox').classList.add('hidden');
+        document.getElementById('quickTeacherName').value = '';
+
+        populateBookingTeacherSelect(booking ? booking.teacherId : '');
+
+        document.getElementById('inputClass').value = booking ? booking.className : '';
+        document.getElementById('inputContent').value = booking ? booking.content : '';
+        document.getElementById('inputNotes').value = booking ? (booking.notes || '') : '';
+        document.getElementById('btnDeleteBooking').classList.toggle('hidden', !booking);
+
+        const modal = document.getElementById('bookingModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeBookingModal() {
+        const modal = document.getElementById('bookingModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // MODAL: GERENCIADOR DE PROFESSORES
+      // =========================================================================
+      function openTeachersModal() {
+        renderColorSwatches(
+          document.getElementById('newTeacherColorPicker'),
+          state.newTeacherColorId,
+          (colorId) => {
+            state.newTeacherColorId = colorId;
+            renderColorSwatches(document.getElementById('newTeacherColorPicker'), colorId, arguments.callee);
+          }
+        );
+        renderTeachersList();
+        const modal = document.getElementById('teachersModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeTeachersModal() {
+        const modal = document.getElementById('teachersModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function renderTeachersList() {
+        const container = document.getElementById('teachersListContainer');
+        if (state.teachers.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-8 text-slate-400 text-sm">
+              Nenhum professor cadastrado ainda. Adicione o primeiro acima!
+            </div>
+          `;
+          return;
+        }
+
+        const sorted = [...state.teachers].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        container.innerHTML = sorted.map(t => {
+          const count = getTeacherPeriodCount(t.id);
+          const color = getColorById(t.colorId);
+          return `
+            <div class="p-3.5 rounded-xl bg-navy-950/80 border border-navy-800 space-y-2.5" data-teacher-row="${escapeHtml(t.id)}">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="flex items-center gap-2 flex-1">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color.hex}"></span>
+                  <input type="text" value="${escapeHtml(t.name)}" data-edit-name="${escapeHtml(t.id)}"
+                    class="flex-1 px-3 py-1.5 bg-navy-900 border border-navy-750 rounded-lg text-sm text-white focus:outline-none focus:border-purple-500" />
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                  <span class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-navy-900 border border-navy-750 text-slate-300 shrink-0">
+                    ${count} período${count !== 1 ? 's' : ''}
+                  </span>
+                  <button type="button" data-save-teacher="${escapeHtml(t.id)}"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/35 transition-colors">
+                    Salvar
+                  </button>
+                  <button type="button" data-delete-teacher="${escapeHtml(t.id)}"
+                    class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition-colors" title="Excluir professor">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pl-5 flex-wrap">
+                <span class="text-[11px] text-slate-500">Cor:</span>
+                ${COLOR_PALETTE.map(c => {
+                  const active = c.id === t.colorId;
+                  return `
+                    <button type="button" data-teacher-color="${escapeHtml(t.id)}" data-color-val="${c.id}" title="${c.name}"
+                      class="w-5 h-5 rounded-full transition-transform flex items-center justify-center ${active ? 'ring-2 ring-white ring-offset-1 ring-offset-navy-950 scale-110' : 'opacity-65 hover:opacity-100'}"
+                      style="background-color: ${c.hex}">
+                      ${active ? '<svg class="w-2.5 h-2.5 text-navy-950" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Listeners de alteração de cor em tempo real
+        container.querySelectorAll('[data-teacher-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tid = btn.dataset.teacherColor;
+            const cid = btn.dataset.colorVal;
+            const t = getTeacherById(tid);
+            if (t) {
+              t.colorId = cid;
+              saveAll();
+              renderTeachersList();
+              refreshUI();
+              showToast(`Cor de ${t.name} atualizada.`);
+            }
+          });
+        });
+
+        // Listeners de salvar nome
+        container.querySelectorAll('[data-save-teacher]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tid = btn.dataset.saveTeacher;
+            const input = container.querySelector(`[data-edit-name="${tid}"]`);
+            const newName = input.value.trim();
+            if (!newName) {
+              showToast('O nome do professor não pode ficar vazio.', 'error');
+              return;
+            }
+            const t = getTeacherById(tid);
+            if (t) {
+              t.name = newName;
+              saveAll();
+              renderTeachersList();
+              refreshUI();
+              showToast('Professor atualizado em toda a grade!');
+            }
+          });
+        });
+
+        // Listeners de excluir professor
+        container.querySelectorAll('[data-delete-teacher]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tid = btn.dataset.deleteTeacher;
+            promptDeleteTeacher(tid);
+          });
+        });
+      }
+
+      function promptDeleteTeacher(teacherId) {
+        const teacher = getTeacherById(teacherId);
+        if (!teacher) return;
+        const count = getTeacherPeriodCount(teacherId);
+
+        const msgEl = document.getElementById('deleteTeacherMessage');
+        const actionsEl = document.getElementById('deleteTeacherActions');
+
+        if (count > 0) {
+          msgEl.innerHTML = `<strong class="text-white">${escapeHtml(teacher.name)}</strong> possui <strong class="text-cyan-300">${count} reserva${count !== 1 ? 's' : ''}</strong> na grade atual. Como deseja prosseguir?`;
+          actionsEl.innerHTML = `
+            <button type="button" id="btnDelTeacherUnlink"
+              class="w-full px-4 py-2.5 rounded-lg text-xs font-semibold bg-amber-600/20 hover:bg-amber-600/35 text-amber-200 border border-amber-500/35 transition-colors text-left">
+              Desvincular professor (manter as ${count} reservas sem professor)
+            </button>
+            <button type="button" id="btnDelTeacherCascade"
+              class="w-full px-4 py-2.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/35 transition-colors text-left">
+              Excluir professor e remover todas as ${count} reservas dele
+            </button>
+            <button type="button" id="btnDelTeacherCancel"
+              class="w-full px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors mt-1">
+              Cancelar
+            </button>
+          `;
+
+          document.getElementById('btnDelTeacherUnlink').addEventListener('click', () => {
+            Object.values(state.bookings).forEach(b => {
+              if (b.teacherId === teacherId) b.teacherId = '';
+            });
+            state.teachers = state.teachers.filter(t => t.id !== teacherId);
+            saveAll();
+            closeDeleteTeacherModal();
+            renderTeachersList();
+            refreshUI();
+            showToast('Professor excluído e reservas desvinculadas.');
+          });
+
+          document.getElementById('btnDelTeacherCascade').addEventListener('click', () => {
+            Object.keys(state.bookings).forEach(k => {
+              if (state.bookings[k].teacherId === teacherId) delete state.bookings[k];
+            });
+            state.teachers = state.teachers.filter(t => t.id !== teacherId);
+            saveAll();
+            closeDeleteTeacherModal();
+            renderTeachersList();
+            refreshUI();
+            showToast('Professor e suas reservas foram removidos.');
+          });
+        } else {
+          msgEl.innerHTML = `Tem certeza que deseja excluir <strong class="text-white">${escapeHtml(teacher.name)}</strong>? Ele não possui reservas na grade.`;
+          actionsEl.innerHTML = `
+            <div class="flex items-center justify-end gap-2">
+              <button type="button" id="btnDelTeacherCancel"
+                class="px-4 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-750 text-slate-300 transition-colors">
+                Cancelar
+              </button>
+              <button type="button" id="btnDelTeacherSimple"
+                class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">
+                Excluir Professor
+              </button>
+            </div>
+          `;
+
+          document.getElementById('btnDelTeacherSimple').addEventListener('click', () => {
+            state.teachers = state.teachers.filter(t => t.id !== teacherId);
+            saveAll();
+            closeDeleteTeacherModal();
+            renderTeachersList();
+            refreshUI();
+            showToast('Professor excluído.');
+          });
+        }
+
+        document.getElementById('btnDelTeacherCancel').addEventListener('click', closeDeleteTeacherModal);
+
+        const modal = document.getElementById('deleteTeacherModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeDeleteTeacherModal() {
+        const modal = document.getElementById('deleteTeacherModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // MODAL DE AJUSTE DE HORÁRIOS
+      // =========================================================================
+      function openScheduleConfigModal() {
+        const list = document.getElementById('scheduleConfigList');
+        list.innerHTML = state.periods.map((p, index) => {
+          const shiftMeta = SHIFTS_META[p.shift];
+          return `
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-navy-950/70 border border-navy-800">
+              <div class="sm:col-span-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase border ${shiftMeta.badgeClass}">
+                  ${shiftMeta.label}
+                </span>
+                ${p.isBreak ? '<span class="block text-[10px] text-slate-500 mt-0.5">Intervalo</span>' : ''}
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-[10px] uppercase text-slate-500 mb-1">Nome do Período</label>
+                <input type="text" data-cfg-label="${index}" value="${escapeHtml(p.label)}" required
+                  class="w-full px-3 py-1.5 bg-navy-900 border border-navy-750 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-[10px] uppercase text-slate-500 mb-1">Horário (Início - Fim)</label>
+                <input type="text" data-cfg-time="${index}" value="${escapeHtml(p.time)}" required
+                  class="w-full px-3 py-1.5 bg-navy-900 border border-navy-750 rounded-lg text-xs font-mono text-white focus:outline-none focus:border-purple-500" />
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const modal = document.getElementById('scheduleConfigModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeScheduleConfigModal() {
+        const modal = document.getElementById('scheduleConfigModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // MODAIS DE LIMPAR TUDO, CONFIRMAÇÃO E TOASTS
+      // =========================================================================
+      function openClearAllModal() {
+        document.getElementById('chkKeepTeachers').checked = true;
+        const modal = document.getElementById('clearAllModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeClearAllModal() {
+        const modal = document.getElementById('clearAllModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onConfirm;
+        const modal = document.getElementById('confirmModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirmModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const styles = type === 'error'
+          ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+          : 'bg-navy-900/95 border-cyan-500/40 text-slate-100';
+
+        toast.className = `pointer-events-auto animate-modal px-4 py-3 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2.5 ${styles}`;
+        toast.innerHTML = `
+          <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-400' : 'bg-cyan-400'}"></span>
+          <span>${escapeHtml(message)}</span>
+        `;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 3000);
+      }
+
+      // =========================================================================
+      // EXPORTAÇÃO / IMPORTAÇÃO (JSON E CSV)
+      // =========================================================================
+      function exportJSON() {
+        const payload = {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          periods: state.periods,
+          teachers: state.teachers,
+          bookings: state.bookings,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        downloadBlob(blob, `laboratorio-maker-backup-${new Date().toISOString().slice(0, 10)}.json`);
+        showToast('Backup JSON exportado!');
+      }
+
+      function importJSON(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = JSON.parse(e.target.result);
+            if (!data || typeof data.bookings !== 'object') {
+              throw new Error('Formato inválido');
+            }
+            if (Array.isArray(data.periods) && data.periods.length > 0) {
+              state.periods = data.periods;
+            }
+            if (Array.isArray(data.teachers)) {
+              state.teachers = data.teachers;
+            }
+            state.bookings = data.bookings;
+            saveAll();
+            refreshUI();
+            showToast('Backup importado com sucesso!');
+          } catch (err) {
+            console.error(err);
+            showToast('Arquivo JSON inválido ou incompatível.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function exportCSV() {
+        const rows = [['Dia', 'Turno', 'Período', 'Horário', 'Professor', 'Turma', 'Conteúdo', 'Observações/Recursos']];
+        const activePeriods = state.periods.filter(p => !p.isBreak);
+
+        DAYS.forEach(day => {
+          activePeriods.forEach(period => {
+            const booking = state.bookings[`${day.id}_${period.id}`];
+            if (booking) {
+              const { name } = getBookingTeacherInfo(booking);
+              rows.push([
+                day.label,
+                SHIFTS_META[period.shift].label,
+                period.label,
+                period.time,
+                name,
+                booking.className,
+                booking.content,
+                booking.notes || '',
+              ]);
+            }
+          });
+        });
+
+        const csvContent = '\uFEFF' + rows
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';'))
+          .join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        downloadBlob(blob, `laboratorio-maker-horarios-${new Date().toISOString().slice(0, 10)}.csv`);
+        showToast('Planilha CSV exportada!');
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // =========================================================================
+      // ATUALIZAÇÃO GERAL E EVENTOS
+      // =========================================================================
+      function refreshUI() {
+        updateKPIsAndFilters();
+        renderSchedule();
+        updateCharts();
+      }
+
+      function bindEvents() {
+        // Filtros
+        document.getElementById('filterSearch').addEventListener('input', (e) => {
+          state.filters.search = e.target.value;
+          refreshUI();
+        });
+        document.getElementById('filterTeacher').addEventListener('change', (e) => {
+          state.filters.teacherId = e.target.value;
+          refreshUI();
+        });
+        document.getElementById('filterShift').addEventListener('change', (e) => {
+          state.filters.shift = e.target.value;
+          refreshUI();
+        });
+        document.getElementById('filterDay').addEventListener('change', (e) => {
+          state.filters.dayId = e.target.value;
+          refreshUI();
+        });
+        document.getElementById('btnResetFilters').addEventListener('click', () => {
+          state.filters = { search: '', teacherId: '', shift: '', dayId: '' };
+          document.getElementById('filterSearch').value = '';
+          document.getElementById('filterTeacher').value = '';
+          document.getElementById('filterShift').value = '';
+          document.getElementById('filterDay').value = '';
+          refreshUI();
+        });
+
+        // Recolher/Expandir Gráficos
+        document.getElementById('btnToggleAnalytics').addEventListener('click', () => {
+          state.analyticsCollapsed = !state.analyticsCollapsed;
+          const panel = document.getElementById('analyticsContainer');
+          const label = document.getElementById('toggleAnalyticsLabel');
+          const icon = document.getElementById('toggleAnalyticsIcon');
+          panel.classList.toggle('collapsed', state.analyticsCollapsed);
+          label.textContent = state.analyticsCollapsed ? 'Expandir gráficos' : 'Recolher gráficos';
+          icon.style.transform = state.analyticsCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+
+        // Modal de Reserva + Cadastro Rápido de Professor
+        const quickBox = document.getElementById('quickTeacherBox');
+        const renderQuickSwatches = () => {
+          renderColorSwatches(document.getElementById('quickTeacherColors'), state.quickTeacherColorId, (cid) => {
+            state.quickTeacherColorId = cid;
+            renderQuickSwatches();
+          });
+        };
+
+        document.getElementById('btnToggleQuickTeacher').addEventListener('click', () => {
+          const isHidden = quickBox.classList.contains('hidden');
+          quickBox.classList.toggle('hidden', !isHidden);
+          if (isHidden) {
+            renderQuickSwatches();
+            document.getElementById('quickTeacherName').focus();
+          }
+        });
+
+        document.getElementById('btnCancelQuickTeacher').addEventListener('click', () => {
+          quickBox.classList.add('hidden');
+        });
+
+        document.getElementById('btnSaveQuickTeacher').addEventListener('click', () => {
+          const nameInput = document.getElementById('quickTeacherName');
+          const name = nameInput.value.trim();
+          if (!name) {
+            showToast('Informe o nome do professor.', 'error');
+            return;
+          }
+          const newT = { id: generateId('t'), name, colorId: state.quickTeacherColorId };
+          state.teachers.push(newT);
+          saveAll();
+          populateBookingTeacherSelect(newT.id);
+          nameInput.value = '';
+          quickBox.classList.add('hidden');
+          refreshUI();
+          showToast(`${name} cadastrado e selecionado!`);
+        });
+
+        document.getElementById('bookingForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const key = document.getElementById('bookingSlotKey').value;
+          const teacherId = document.getElementById('selectBookingTeacher').value;
+          const className = document.getElementById('inputClass').value.trim();
+          const content = document.getElementById('inputContent').value.trim();
+          const notes = document.getElementById('inputNotes').value.trim();
+
+          if (!teacherId || !className || !content) return;
+
+          state.bookings[key] = { teacherId, className, content, notes };
+          saveAll();
+          closeBookingModal();
+          refreshUI();
+          showToast('Reserva salva com sucesso!');
+        });
+
+        document.getElementById('btnDeleteBooking').addEventListener('click', () => {
+          const key = document.getElementById('bookingSlotKey').value;
+          delete state.bookings[key];
+          saveAll();
+          closeBookingModal();
+          refreshUI();
+          showToast('Horário liberado.');
+        });
+
+        document.getElementById('btnCloseBookingModal').addEventListener('click', closeBookingModal);
+        document.getElementById('btnCancelBooking').addEventListener('click', closeBookingModal);
+        document.getElementById('bookingModal').addEventListener('click', (e) => {
+          if (e.target.id === 'bookingModal') closeBookingModal();
+        });
+
+        // Gerenciador de Professores
+        document.getElementById('btnManageTeachers').addEventListener('click', openTeachersModal);
+        document.getElementById('btnCloseTeachersModal').addEventListener('click', closeTeachersModal);
+        document.getElementById('btnDoneTeachersModal').addEventListener('click', closeTeachersModal);
+        document.getElementById('teachersModal').addEventListener('click', (e) => {
+          if (e.target.id === 'teachersModal') closeTeachersModal();
+        });
+
+        document.getElementById('addTeacherForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('newTeacherName');
+          const name = input.value.trim();
+          if (!name) return;
+
+          state.teachers.push({ id: generateId('t'), name, colorId: state.newTeacherColorId });
+          saveAll();
+          input.value = '';
+          renderTeachersList();
+          refreshUI();
+          showToast(`Professor(a) ${name} adicionado(a)!`);
+        });
+
+        // Modal de Horários
+        document.getElementById('btnAdjustSchedule').addEventListener('click', openScheduleConfigModal);
+        document.getElementById('btnCloseConfigModal').addEventListener('click', closeScheduleConfigModal);
+        document.getElementById('btnCancelConfig').addEventListener('click', closeScheduleConfigModal);
+        document.getElementById('scheduleConfigModal').addEventListener('click', (e) => {
+          if (e.target.id === 'scheduleConfigModal') closeScheduleConfigModal();
+        });
+
+        document.getElementById('scheduleConfigForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          state.periods.forEach((p, idx) => {
+            const labelInput = document.querySelector(`[data-cfg-label="${idx}"]`);
+            const timeInput = document.querySelector(`[data-cfg-time="${idx}"]`);
+            if (labelInput && timeInput) {
+              p.label = labelInput.value.trim() || p.label;
+              p.time = timeInput.value.trim() || p.time;
+            }
+          });
+          saveAll();
+          closeScheduleConfigModal();
+          refreshUI();
+          showToast('Horários atualizados!');
+        });
+
+        document.getElementById('btnResetDefaultTimes').addEventListener('click', () => {
+          state.periods = structuredClone(DEFAULT_PERIODS);
+          saveAll();
+          openScheduleConfigModal();
+          refreshUI();
+          showToast('Horários padrão restaurados.');
+        });
+
+        // Limpar Tudo
+        document.getElementById('btnClearAll').addEventListener('click', openClearAllModal);
+        document.getElementById('btnCancelClearAll').addEventListener('click', closeClearAllModal);
+        document.getElementById('clearAllModal').addEventListener('click', (e) => {
+          if (e.target.id === 'clearAllModal') closeClearAllModal();
+        });
+        document.getElementById('btnConfirmClearAll').addEventListener('click', () => {
+          const keepTeachers = document.getElementById('chkKeepTeachers').checked;
+          state.bookings = {};
+          if (!keepTeachers) {
+            state.teachers = [];
+          }
+          saveAll();
+          closeClearAllModal();
+          refreshUI();
+          showToast(keepTeachers ? 'Grade limpa! Professores mantidos.' : 'Grade e professores limpos.');
+        });
+
+        // Restaurar Exemplos
+        document.getElementById('btnRestoreDemo').addEventListener('click', () => {
+          openConfirmModal(
+            'Restaurar Exemplos?',
+            'A grade atual e a lista de professores serão substituídas pelos dados de demonstração do Laboratório Maker.',
+            () => {
+              state.periods = structuredClone(DEFAULT_PERIODS);
+              state.teachers = structuredClone(INITIAL_TEACHERS);
+              state.bookings = structuredClone(INITIAL_BOOKINGS);
+              saveAll();
+              refreshUI();
+              showToast('Dados de exemplo restaurados!');
+            }
+          );
+        });
+
+        document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('btnConfirmOk').addEventListener('click', () => {
+          if (typeof confirmCallback === 'function') confirmCallback();
+          closeConfirmModal();
+        });
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        // Exportar / Importar
+        document.getElementById('btnExportJSON').addEventListener('click', exportJSON);
+        document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+        document.getElementById('inputImportJSON').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (file) importJSON(file);
+          e.target.value = '';
+        });
+
+        // Escape fecha modais
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeBookingModal();
+            closeTeachersModal();
+            closeDeleteTeacherModal();
+            closeClearAllModal();
+            closeScheduleConfigModal();
+            closeConfirmModal();
+          }
+        });
+      }
+
+      // =========================================================================
+      // INICIALIZAÇÃO
+      // =========================================================================
+      window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        bindEvents();
+        refreshUI();
+      });
+    })();
+  </script>
+</body>
+</html>
